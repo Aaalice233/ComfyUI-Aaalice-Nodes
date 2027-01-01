@@ -264,10 +264,18 @@ class GalleryService:
 
     async def fetch_media(self, source: str, url: str) -> tuple[bytes, str, str]:
         adapter = adapter_for(source)
+        # 适配器可把失效镜像主机改写到健康副本（如 gelbooru 的 img1/2/3 → img4），
+        # 让前端手里那些旧链接也能取到图，而不是直接报 TLS 错误。
+        canonical = getattr(adapter, "canonical_media_url", None)
+        if canonical is not None:
+            url = canonical(url)
         return await self._media.fetch_media(source, url, adapter.validate_media_url, adapter.media_request_headers())
 
     def cached_media_file(self, source: str, url: str) -> tuple[str, Path, int] | None:
         adapter = adapter_for(source)
+        canonical = getattr(adapter, "canonical_media_url", None)
+        if canonical is not None:
+            url = canonical(url)
         adapter.validate_media_url(url)
         return self._media.cached_media_file(url)
 

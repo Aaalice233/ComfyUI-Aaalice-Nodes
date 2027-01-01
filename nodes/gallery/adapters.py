@@ -448,8 +448,23 @@ class GelbooruAdapter(BooruAdapter):
                                        ("latest", "score"), "pid", 100, ("userId", "apiKey"), True, True, False,
                                        auth_required=True, tag_search=True,
                                        credentials_url="https://gelbooru.com/index.php?page=account&s=options")
-    media_hosts = frozenset({"gelbooru.com", "img3.gelbooru.com", "img4.gelbooru.com"})
+    media_hosts = frozenset({"gelbooru.com", "img4.gelbooru.com"})
     base = "https://gelbooru.com/index.php"
+
+    # img1/2/3.gelbooru.com 在本机不可用：DNS 解析被污染到无关 IP（img3→Facebook 段、
+    # img2→Dropbox 段），连上后证书 SAN 也不含子域（img2 返回 CN=gelbooru.com），
+    # 严格校验必然报 TLS 证书错误；img4 是唯一证书正确且稳定可用的副本。
+    # 四个 imgN 是同一份内容的不同入口，路径带内容哈希，收敛后不影响取图。
+    degraded_media_hosts = frozenset({"img1.gelbooru.com", "img2.gelbooru.com", "img3.gelbooru.com"})
+    healthy_media_host = "img4.gelbooru.com"
+
+    def canonical_media_url(self, url: str) -> str:
+        if not url:
+            return url
+        parsed = urlparse(url)
+        if parsed.hostname in self.degraded_media_hosts:
+            return parsed._replace(netloc=self.healthy_media_host).geturl()
+        return url
 
     def media_request_headers(self) -> dict[str, str]:
         # Gelbooru redirects media requests without a site Referer to the HTML post page.
@@ -476,9 +491,9 @@ class GelbooruAdapter(BooruAdapter):
     def _summary(self, post):
         post_id = str(post.get("id", ""))
         return GalleryPostSummary(self.source, post_id, f"https://gelbooru.com/index.php?page=post&s=view&id={post_id}",
-                                  str(post.get("preview_url") or post.get("sample_url") or ""), _int(post.get("width")),
+                                  self.canonical_media_url(str(post.get("preview_url") or post.get("sample_url") or "")), _int(post.get("width")),
                                   _int(post.get("height")), str(post.get("rating", "")), str(post.get("created_at", "")), None,
-                                  str(post.get("sample_url") or ""), _int(post.get("score")), _int(post.get("fav_count")))
+                                  self.canonical_media_url(str(post.get("sample_url") or "")), _int(post.get("score")), _int(post.get("fav_count")))
 
     async def _posts(self, session, params, credentials):
         self.require_credentials(credentials)
@@ -516,11 +531,11 @@ class GelbooruAdapter(BooruAdapter):
         summary = self._summary(post)
         flat = list(_split(post.get("tags")))
         tags = {"artist": (), "copyright": (), "character": (), "general": tuple(flat), "meta": ()}
-        media = str(post.get("file_url") or post.get("source") or "")
+        media = self.canonical_media_url(str(post.get("file_url") or post.get("source") or ""))
         fields = asdict(summary)
         fields.pop("sample_url", None)
         return GalleryPostDetail(**fields, media_url=media,
-                                 sample_url=str(post.get("sample_url") or post.get("preview_url") or ""),
+                                 sample_url=self.canonical_media_url(str(post.get("sample_url") or post.get("preview_url") or "")),
                                  file_ext=media.rsplit(".", 1)[-1].lower(),
                                  file_size=_int(post.get("file_size")), tags=tags, complete=False)
 

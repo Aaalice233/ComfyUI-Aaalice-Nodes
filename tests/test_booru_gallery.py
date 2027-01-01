@@ -468,13 +468,23 @@ class GalleryAdapterTests(unittest.TestCase):
         import asyncio
         asyncio.run(run())
 
+    def test_gelbooru_retired_media_hosts_are_canonicalised_to_img4(self):
+        adapter = GelbooruAdapter()
+        for retired in ("img1", "img2", "img3"):
+            self.assertEqual(adapter.canonical_media_url(f"https://{retired}.gelbooru.com/samples/a.jpg?x=1"), "https://img4.gelbooru.com/samples/a.jpg?x=1")
+        self.assertEqual(adapter.canonical_media_url("https://img4.gelbooru.com/samples/a.jpg"), "https://img4.gelbooru.com/samples/a.jpg")
+        self.assertEqual(adapter.canonical_media_url("https://gelbooru.com/preview.jpg"), "https://gelbooru.com/preview.jpg")
+        self.assertEqual(adapter.canonical_media_url("https://cdn.donmai.us/a.jpg"), "https://cdn.donmai.us/a.jpg")
+        self.assertEqual(adapter.canonical_media_url(""), "")
+
     def test_summaries_carry_hover_metadata_and_sample_url(self):
         danbooru = DanbooruAdapter()._summary({"id": 7, "preview_file_url": "https://cdn.donmai.us/preview.jpg", "large_file_url": "https://cdn.donmai.us/sample.jpg", "image_width": 1, "image_height": 1, "score": 42, "fav_count": 9})
         gelbooru = GelbooruAdapter()._summary({"id": 7, "preview_url": "https://gelbooru.com/preview.jpg", "sample_url": "https://img3.gelbooru.com/sample.jpg", "width": 1, "height": 1, "score": 17})
         safe = SafebooruAdapter()._summary({"id": 7, "preview_url": "https://safebooru.org/preview.jpg", "sample_url": "https://safebooru.org/sample.jpg", "width": 1, "height": 1, "score": 5})
         aitag = AITagAdapter()._summary({"id": 7})
         self.assertEqual(danbooru.json()["sampleUrl"], "https://cdn.donmai.us/sample.jpg")
-        self.assertEqual(gelbooru.json()["sampleUrl"], "https://img3.gelbooru.com/sample.jpg")
+        # img1/2/3 are retired hosts and must be canonicalised to img4 on the way out.
+        self.assertEqual(gelbooru.json()["sampleUrl"], "https://img4.gelbooru.com/sample.jpg")
         self.assertEqual(safe.json()["sampleUrl"], "https://safebooru.org/sample.jpg")
         self.assertEqual(aitag.json()["sampleUrl"], "")
         self.assertEqual(danbooru.json()["score"], 42)
