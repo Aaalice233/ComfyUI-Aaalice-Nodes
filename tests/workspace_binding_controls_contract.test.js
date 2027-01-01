@@ -4,6 +4,9 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readStyleEntry } from "./helpers/style_source.js";
+import "../js/lib/aaalice_widget_control_adapters.js";
+import { normalizePromptSelectorState } from "../js/lib/prompt_selector_model.js";
+import { listAdaptedWidgetControls } from "../js/lib/widget_control_adapters.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const source = (path) => readFileSync(join(ROOT, ...path.split("/")), "utf8");
@@ -86,6 +89,39 @@ test("header-only controls use a separate title row and value row", () => {
 	assert.match(theme, /\.aa-control-card\.is-header-only\[data-control-kind="seed"\] \.aa-control-card-header \{[^}]*grid-template-columns: minmax\(0, 1fr\) 28px;[^}]*grid-template-rows: 16px 30px;/);
 	assert.match(theme, /\.aa-control-card\.is-header-only\[data-control-kind="seed"\] \.aa-control-seed-mode\.aa-ui-button \{[^}]*grid-column: 2;[^}]*grid-row: 2;/);
 	assert.match(theme, /\.aa-control-numeric-value \{[^}]*text-align: center;/);
+});
+
+test("PromptSelector sidebar and preset reads detach reactive selections without writing to the node", () => {
+	// Run the node's control callbacks without importing ComfyUI's browser entry.
+	const start = selector.indexOf("node._aaalicePromptSelectorControl = {");
+	const end = selector.indexOf("const root =", start);
+	assert.ok(start >= 0 && end > start);
+	const install = Function("node", "normalizePromptSelectorState", `
+		const PROPERTY = "promptSelectorState";
+		${selector.slice(selector.indexOf("function stateFor("), selector.indexOf("function notifySidebarViews("))}
+		${selector.slice(start, end)}
+	`);
+	const state = { version: 1, selections: [new Proxy({ entryId: "a", weight: 1.25 }, {})], separator: " | " };
+	let current = new Proxy(state, {});
+	const node = {
+		type: "PromptSelector",
+		widgets: [{ name: "aaalice_prompt_selector", type: "custom" }],
+		properties: {
+			get promptSelectorState() { return current; },
+			set promptSelectorState(value) { current = new Proxy(value, {}); },
+		},
+	};
+	install(node, normalizePromptSelectorState);
+	const original = current;
+	const [control] = listAdaptedWidgetControls(node);
+	const snapshot = control.readPresetValue();
+	assert.deepEqual(structuredClone(snapshot), { version: 1, selections: [{ entryId: "a", weight: 1.25 }], separator: " | " });
+	snapshot.selections[0].weight = 3;
+	assert.equal(control.value.selections[0].weight, 1.25);
+	assert.equal(state.selections[0].weight, 1.25);
+	assert.equal(current, original);
+	node.properties.promptSelectorState = { version: 1, selections: [], separator: " / " };
+	assert.deepEqual(control.readPresetValue(), { version: 1, selections: [], separator: " / " });
 });
 
 test("PromptSelector injects live library text and exposes inline weight management", () => {
