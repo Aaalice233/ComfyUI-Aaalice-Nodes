@@ -234,7 +234,9 @@ function openManageDialog(node) {
 
 function beginDrag(node, mode, event) {
 	if (event.button !== 0 || node._aaResolutionDrag) return;
-	const stage = node._aaResolutionStage; const rect = stage.getBoundingClientRect(); const snapshot = structuredClone(stateFor(node));
+	// Snapshot the plain fields: node.properties is a reactive accessor in current
+	// ComfyUI and structuredClone on it throws DataCloneError in some states.
+	const stage = node._aaResolutionStage; const rect = stage.getBoundingClientRect(); const snapshot = { ...stateFor(node) };
 	node.graph?.beforeChange?.();
 	const drag = { mode, pointerId: event.pointerId, snapshot, rect, target: event.currentTarget };
 	node._aaResolutionDrag = drag; drag.target.setPointerCapture?.(event.pointerId); node._aaResolutionRoot.classList.add("is-dragging");
@@ -412,7 +414,7 @@ function setupNode(node, { initializeSize = false } = {}) {
 	node._aaResolutionMounted = true; stateFor(node);
 	node._aaaliceResolutionSidebarViews ||= new Set();
 	node._aaaliceResolutionControl = {
-		getValue: () => structuredClone(stateFor(node)),
+		getValue: () => ({ ...stateFor(node) }),
 		getPresets: () => allPresets(personalPresets),
 		getAlignments: () => ALIGNMENTS,
 		getCanvasLimits: () => CANVAS_LIMITS,
