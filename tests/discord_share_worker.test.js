@@ -218,9 +218,9 @@ test("webhook target configuration rejects invalid entries and keeps URLs server
 			]),
 		});
 	assert.deepEqual(targets.map(({ id, label, default: selectedByDefault, prefer_prompt_file }) => ({ id, label, default: selectedByDefault, prefer_prompt_file })), [
-		{ id: "sfw-collection", label: "SFW 串串收集", default: true, prefer_prompt_file: false },
-		{ id: "nsfw-collection", label: "NSFW 串串收集", default: false, prefer_prompt_file: false },
-		{ id: "generation-chat", label: "跑图交流", default: false, prefer_prompt_file: true },
+		{ id: "sfw-collection", label: "SFW串串", default: true, prefer_prompt_file: false },
+		{ id: "nsfw-collection", label: "NSFW串串", default: false, prefer_prompt_file: false },
+		{ id: "generation-chat", label: "跑图交流-NSFW", default: false, prefer_prompt_file: true },
 		{ id: "generation-chat-sfw", label: "跑图交流-SFW", default: false, prefer_prompt_file: true },
 	]);
 	assert.throws(
@@ -387,9 +387,9 @@ test("authenticated clients receive public targets and multi-target shares keep 
 		const publicTargets = await targetsResponse.json();
 		assert.equal(targetsResponse.status, 200);
 		assert.deepEqual(publicTargets.targets, [
-			{ id: "sfw-collection", label: "SFW 串串收集", default: true, prefer_prompt_file: false },
-			{ id: "nsfw-collection", label: "NSFW 串串收集", default: false, prefer_prompt_file: false },
-			{ id: "generation-chat", label: "跑图交流", default: false, prefer_prompt_file: true },
+			{ id: "sfw-collection", label: "SFW串串", default: true, prefer_prompt_file: false },
+			{ id: "nsfw-collection", label: "NSFW串串", default: false, prefer_prompt_file: false },
+			{ id: "generation-chat", label: "跑图交流-NSFW", default: false, prefer_prompt_file: true },
 		]);
 		assert.doesNotMatch(JSON.stringify(publicTargets), /token-a|token-b|token-c|webhooks/);
 
@@ -520,7 +520,7 @@ test("authenticated clients receive public targets and multi-target shares keep 
 		assert.equal(partialResponse.status, 207);
 		assert.equal(partial.code, "partial_delivery");
 		assert.deepEqual(partial.delivered_targets.map((target) => target.id), ["sfw-collection"]);
-		assert.deepEqual(partial.failed_targets, [{ id: "nsfw-collection", label: "NSFW 串串收集" }]);
+		assert.deepEqual(partial.failed_targets, [{ id: "nsfw-collection", label: "NSFW串串" }]);
 		assert.equal(webhookRequests.length, 2);
 	} finally {
 		globalThis.fetch = originalFetch;

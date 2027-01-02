@@ -55,6 +55,13 @@ export function discordFence(value) {
 }
 
 
+// Existing webhook secrets retain the old channel names and stable target IDs.
+const channelLabels = new Map([
+	["SFW 串串收集", "SFW串串"],
+	["NSFW 串串收集", "NSFW串串"],
+	["跑图交流", "跑图交流-NSFW"],
+]);
+
 export function configuredWebhookTargets(env) {
 	const fragments = Object.entries(env)
 		.filter(([key, value]) => /^DISCORD_WEBHOOK_TARGETS(?:_[A-Z0-9_]+)?$/.test(key) && value)
@@ -76,7 +83,8 @@ export function configuredWebhookTargets(env) {
 	const ids = new Set();
 	return input.map((entry, index) => {
 		const id = String(entry?.id || "").trim();
-		const label = String(entry?.label || "").trim();
+		const configuredLabel = String(entry?.label || "").trim();
+		const label = channelLabels.get(configuredLabel) ?? configuredLabel;
 		let url;
 		try {
 			url = new URL(String(entry?.url || ""));
